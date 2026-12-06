@@ -331,10 +331,20 @@ function exRefSets(name){
       if(!found&&ex.name===name&&ex.sets.length>0)found=dc(ex.sets);
     });
   });
-  return found||[{w:20,r:10}];
+  if(found)return found;
+  var dates=Object.keys(state.logs).sort().reverse();
+  for(var i=0;i<dates.length;i++){
+    var lg=state.logs[dates[i]];
+    if(!lg||!lg.exercises)continue;
+    for(var j=0;j<lg.exercises.length;j++){
+      if(lg.exercises[j].name===name&&lg.exercises[j].sets&&lg.exercises[j].sets.length>0)
+        return dc(lg.exercises[j].sets);
+    }
+  }
+  return [{w:0,r:10}];
 }
 
-var APP_BUILD="20261102-4";
+var APP_BUILD="20261207-1";
 
 var state={
   tab:"log",prevTab:"log",routine:loadR(),logs:loadL(),
