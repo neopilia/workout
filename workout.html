@@ -266,6 +266,8 @@ function saveRS(s){try{localStorage.setItem("workout_routine_suggestions_v1"+_ks
 function loadRS(){try{var s=localStorage.getItem("workout_routine_suggestions_v1"+_ks);return s?JSON.parse(s):[];}catch(e){return[];}}
 function saveP(p){try{localStorage.setItem("workout_profile_v1"+_ks,JSON.stringify(p));}catch(e){}}
 function loadP(){try{var s=localStorage.getItem("workout_profile_v1"+_ks);return s?JSON.parse(s):{};}catch(e){return{};}}
+function saveHE(h){try{localStorage.setItem("workout_hidden_ex"+_ks,JSON.stringify(h));}catch(e){}}
+function loadHE(){try{var s=localStorage.getItem("workout_hidden_ex"+_ks);return s?JSON.parse(s):[];}catch(e){return[];}}
 function todayKr(){return DAYS[new Date().getDay()===0?6:new Date().getDay()-1];}
 function todayStr(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());}
 function pad(n){return n<10?"0"+n:String(n);}
@@ -305,21 +307,22 @@ function getRoutineTypes(){
   });
 }
 function allExNames(){
-  var seen={},res=[];
+  var seen={},res=[],hidden={};
+  (state.hiddenEx||[]).forEach(function(n){hidden[n]=true;});
   Object.keys(state.routine).forEach(function(key){
     (state.routine[key].exercises||[]).forEach(function(ex){
-      if(!seen[ex.name]){seen[ex.name]=true;res.push(ex.name);}
+      if(!seen[ex.name]){seen[ex.name]=true;if(!hidden[ex.name])res.push(ex.name);}
     });
   });
   Object.keys(state.logs).forEach(function(date){
     var lg=state.logs[date];
     if(!lg||lg.rested)return;
     (lg.exercises||[]).forEach(function(ex){
-      if(!seen[ex.name]){seen[ex.name]=true;res.push(ex.name);}
+      if(!seen[ex.name]){seen[ex.name]=true;if(!hidden[ex.name])res.push(ex.name);}
     });
   });
   state.logSets.forEach(function(ex){
-    if(!seen[ex.name]){seen[ex.name]=true;res.push(ex.name);}
+    if(!seen[ex.name]){seen[ex.name]=true;if(!hidden[ex.name])res.push(ex.name);}
   });
   return res.sort();
 }
@@ -344,7 +347,7 @@ function exRefSets(name){
   return [{w:0,r:10}];
 }
 
-var APP_BUILD="20261207-1";
+var APP_BUILD="20261207-2";
 
 var state={
   tab:"log",prevTab:"log",routine:loadR(),logs:loadL(),
@@ -355,7 +358,8 @@ var state={
   githubPat:localStorage.getItem("github_pat")||["github","pat","11ABWNW3Q06XRie0vk41rL","tqLeJiZ8NwmFyo4f3bTkpXWEtlNgCvEOvo3Qxf75ZRKVJQLG5ADruWWqRr8"].join("_"),
   routineChanges:loadRC(),
   routineSuggestions:loadRS(),
-  profile:loadP()
+  profile:loadP(),
+  hiddenEx:loadHE()
 };
 
 function initLogState(){
@@ -821,7 +825,11 @@ function renderSheet(){
   } else if(s.type==="addEx"){
     var names=allExNames();
     inner='<div class="sheet-handle"></div><div class="sheet-title">운동 선택</div><div class="select-list">';
-    names.forEach(function(n){inner+='<button class="select-item" data-action="sel-ex" data-name="'+n+'" data-day="'+s.day+'">'+n+'</button>';});
+    names.forEach(function(n){
+      inner+='<div style="display:flex;align-items:center;border-bottom:0.5px solid #f5f5f5">'+
+        '<button class="select-item" data-action="sel-ex" data-name="'+n+'" data-day="'+s.day+'" style="flex:1;border-bottom:none">'+n+'</button>'+
+        '<button data-action="hide-ex" data-name="'+n+'" style="padding:14px 16px;border:none;background:none;color:#ccc;font-size:16px;cursor:pointer;font-family:inherit;line-height:1" title="목록에서 제거">✕</button></div>';
+    });
     inner+='<button class="select-item" data-action="new-ex" data-day="'+s.day+'" style="color:#555;font-weight:600">+ 새 운동 직접 추가</button></div>';
   } else if(s.type==="newEx"){
     var t=s.exType||"weight";
@@ -926,6 +934,12 @@ function handleAction(el,e){
     var day=el.dataset.day,ei=parseInt(el.dataset.ei);
     if(!confirm('"'+state.routine[day].exercises[ei].name+'"을 삭제할까요?'))return;
     state.routine[day].exercises.splice(ei,1);saveR(state.routine);render();return;
+  }
+  if(a==="hide-ex"){
+    var hn=el.dataset.name;
+    if(!state.hiddenEx)state.hiddenEx=[];
+    if(state.hiddenEx.indexOf(hn)<0){state.hiddenEx.push(hn);saveHE(state.hiddenEx);}
+    render();return;
   }
   if(a==="open-add-ex"){state.sheet={type:"addEx",day:el.dataset.day};render();return;}
   if(a==="sel-ex"){
